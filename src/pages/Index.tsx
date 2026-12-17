@@ -40,7 +40,7 @@ type UnloadResult = {
   };
   grounding_question: string;
   intention: string;
-  crisis_detected?: boolean;
+  crisis_detected: boolean;
 };
 
 type Screen = "entry" | "person" | "results" | "shift";
@@ -51,12 +51,15 @@ const CRISIS_PATTERNS = [
   "don't want to be here",
   "dont want to be here",
   "made my decision",
-  "last time",
   "everyone would be better off",
   "ending it",
   "can't do this anymore",
   "cant do this anymore",
-  "no point",
+  "tired of living",
+  "want to die",
+  "end my life",
+  "kill myself",
+  "better off dead",
 ];
 
 const detectCrisisLocal = (text: string) => {
@@ -76,11 +79,12 @@ const Index = () => {
   const [crisisOpen, setCrisisOpen] = useState(false);
 
   const handleBegin = () => {
-    if (dump.trim().length < 10) {
+    const crisis = detectCrisisLocal(dump);
+    if (crisis) setCrisisOpen(true);
+    if (dump.trim().length < 10 && !crisis) {
       toast("saathi is here. type anything — even one word about what is weighing on you.", { duration: 4000 });
       return;
     }
-    if (detectCrisisLocal(dump)) setCrisisOpen(true);
     setScreen("person");
   };
 
@@ -422,7 +426,7 @@ const ResultsScreen = ({
       </div>
     </ResultCard>
 
-    <TaskBreakdownSection tasks={result.todo_today} />
+    {!result.crisis_detected && <TaskBreakdownSection tasks={result.todo_today} />}
 
     <ThreeMinuteReset
       groundingQuestion={result.grounding_question}
@@ -741,9 +745,9 @@ const ShiftScreen = ({
 
 /* ---------------- CRISIS OVERLAY ---------------- */
 const HELPLINES = [
+  { name: "Tele-MANAS (24/7, free)", number: "14416" },
   { name: "iCall India", number: "9152987821" },
   { name: "Vandrevala Foundation", number: "1860-2662-345" },
-  { name: "iMind", number: "9152987821" },
 ];
 
 const CrisisOverlay = ({ onClose }: { onClose: () => void }) => (
