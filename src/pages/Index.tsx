@@ -26,6 +26,9 @@ import {
   Loader2,
   Mic,
   Globe,
+  BookOpen,
+  Music,
+  ExternalLink,
 } from "lucide-react";
 
 type UnloadResult = {
@@ -43,6 +46,17 @@ type UnloadResult = {
   grounding_question: string;
   intention: string;
   crisis_detected: boolean;
+  topic_guide?: {
+    topic: string;
+    explanation: string;
+    how_to_approach: string[];
+    common_mistakes: string[];
+  };
+  resources?: {
+    youtube: { label: string; query: string }[];
+    websites: { label: string; query: string }[];
+    music: { label: string; query: string }[];
+  };
 };
 
 type Screen = "arrival" | "entry" | "person" | "results" | "shift";
@@ -546,6 +560,7 @@ const ResultsScreen = ({
       </div>
     </ResultCard>
 
+    {!result.crisis_detected && <GuideAndResources result={result} />}
     {!result.crisis_detected && <TaskBreakdownSection tasks={result.todo_today} />}
 
     <ThreeMinuteReset
@@ -555,6 +570,96 @@ const ResultsScreen = ({
     />
   </section>
 );
+/* ---------------- GUIDE + PICKS ---------------- */
+const searchLinks = {
+  youtube: (q: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`,
+  google: (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`,
+};
+
+const ResourceRow = ({ label, href }: { label: string; href: string }) => (
+  <a
+    href={href}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/60 px-4 py-3 hover:bg-card transition-colors"
+  >
+    <span className="text-foreground/90">{label}</span>
+    <ExternalLink className="h-4 w-4 shrink-0 text-primary" />
+  </a>
+);
+
+const GuideAndResources = ({ result }: { result: UnloadResult }) => {
+  const g = result.topic_guide;
+  const r = result.resources;
+  const groups = r
+    ? [
+      { title: "watch", items: r.youtube ?? [], href: searchLinks.youtube },
+      { title: "read", items: r.websites ?? [], href: searchLinks.google },
+      { title: "listen", items: r.music ?? [], href: searchLinks.youtube },
+    ]
+    : [];
+  return (
+    <>
+      {g && g.explanation && (
+        <ResultCard
+          icon={<BookOpen className="h-5 w-5" />}
+          title={g.topic ? `saathi's guide — ${g.topic}` : "saathi's guide for this"}
+        >
+          <p className="text-foreground/90 leading-relaxed mb-5">{g.explanation}</p>
+          {(g.how_to_approach ?? []).length > 0 && (
+            <div className="mb-5">
+              <p className="font-ui text-xs uppercase tracking-wider text-foreground/55 mb-2">how to approach it</p>
+              <ul className="space-y-2">
+                {g.how_to_approach.map((s, i) => (
+                  <li key={i} className="flex gap-3 text-foreground/90">
+                    <span className="text-primary shrink-0 mt-2">·</span>
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {(g.common_mistakes ?? []).length > 0 && (
+            <div>
+              <p className="font-ui text-xs uppercase tracking-wider text-foreground/55 mb-2">common mistakes</p>
+              <ul className="space-y-2">
+                {g.common_mistakes.map((s, i) => (
+                  <li key={i} className="flex gap-3 text-foreground/90">
+                    <span className="text-primary shrink-0 mt-2">·</span>
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="mt-5 text-xs text-foreground/50 italic">
+            this is a general guide. check the official website for the latest details.
+          </p>
+        </ResultCard>
+      )}
+
+      {r && (
+        <ResultCard icon={<Music className="h-5 w-5" />} title="saathi's picks for you" tone="action">
+          <div className="space-y-5">
+            {groups.map(
+              (grp) =>
+                grp.items.length > 0 && (
+                  <div key={grp.title}>
+                    <p className="font-ui text-xs uppercase tracking-wider text-foreground/55 mb-2">{grp.title}</p>
+                    <div className="space-y-2">
+                      {grp.items.map((x, i) => (
+                        <ResourceRow key={i} label={x.label} href={grp.href(x.query)} />
+                      ))}
+                    </div>
+                  </div>
+                )
+            )}
+          </div>
+        </ResultCard>
+      )}
+    </>
+  );
+};
 
 /* ---------------- TASK BREAKDOWN ---------------- */
 type Breakdown = { task: string; estimate: string; steps: string[] };
