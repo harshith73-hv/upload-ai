@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,6 +24,8 @@ import {
   Wrench,
   Phone,
   Loader2,
+  Mic,
+  Globe,
 } from "lucide-react";
 
 type UnloadResult = {
@@ -43,7 +45,7 @@ type UnloadResult = {
   crisis_detected: boolean;
 };
 
-type Screen = "entry" | "person" | "results" | "shift";
+type Screen = "arrival" | "entry" | "person" | "results" | "shift";
 
 const CRISIS_PATTERNS = [
   "nobody would miss me",
@@ -68,7 +70,7 @@ const detectCrisisLocal = (text: string) => {
 };
 
 const Index = () => {
-  const [screen, setScreen] = useState<Screen>("entry");
+  const [screen, setScreen] = useState<Screen>("arrival");
   const [load, setLoad] = useState(5);
   const [dump, setDump] = useState("");
   const [person, setPerson] = useState("");
@@ -141,6 +143,7 @@ const Index = () => {
             </p>
           </div>
         </header>
+        {screen === "arrival" && <ArrivalScreen onBegin={() => setScreen("entry")} />}
 
         {screen === "entry" && (
           <EntryScreen
@@ -192,7 +195,123 @@ const Index = () => {
     </main>
   );
 };
+/* ---------------- ARRIVAL ---------------- */
+const ArrivalScreen = ({ onBegin }: { onBegin: () => void }) => {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const a = setTimeout(() => setStep(1), 2000);
+    const b = setTimeout(() => setStep(2), 4500);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, []);
+  return (
+    <div
+      onClick={onBegin}
+      className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-background cursor-pointer animate-in fade-in duration-1000"
+    >
+      <div className="relative h-56 w-56 mb-10">
+        <div className="absolute inset-0 saathi-orb saathi-breathing" />
+      </div>
+      <p className={`font-serif-s italic text-4xl text-foreground transition-opacity duration-1000 ${step >= 1 ? "opacity-100" : "opacity-0"}`}>
+        you came.
+      </p>
+      <p className={`font-ui text-sm text-foreground/50 mt-3 transition-opacity duration-1000 ${step >= 2 ? "opacity-100" : "opacity-0"}`}>
+        whenever you are ready
+      </p>
+      {step >= 2 && (
+        <p className="absolute bottom-12 font-serif-s italic text-primary soft-pulse">begin ›</p>
+      )}
+    </div>
+  );
+};
 
+/* ---------------- VOICE + LANGUAGE ---------------- */
+const LANGS = [
+  { label: "English", code: "en-IN" },
+  { label: "हिन्दी", code: "hi-IN" },
+  { label: "తెలుగు", code: "te-IN" },
+  { label: "தமிழ்", code: "ta-IN" },
+  { label: "ಕನ್ನಡ", code: "kn-IN" },
+  { label: "বাংলা", code: "bn-IN" },
+];
+
+const VoiceControls = ({ dump, setDump }: { dump: string; setDump: (s: string) => void }) => {
+  const [lang, setLang] = useState("en-IN");
+  const [listening, setListening] = useState(false);
+  const [showLangs, setShowLangs] = useState(false);
+  const recRef = useRef<any>(null);
+  const dumpRef = useRef(dump);
+  dumpRef.current = dump;
+
+  const toggleVoice = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      toast("voice isn't supported in this browser. try Chrome, or just type.");
+      return;
+    }
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    const rec = new SR();
+    rec.lang = lang;
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.onresult = (e: any) => {
+      let text = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) text += e.results[i][0].transcript;
+      setDump((dumpRef.current + " " + text).trim());
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recRef.current = rec;
+    rec.start();
+    setListening(true);
+  };
+
+  return (
+    <div className="flex items-center justify-center gap-4 -mt-4">
+      <button
+        onClick={toggleVoice}
+        aria-label="speak instead of typing"
+        className={`h-12 w-12 rounded-full flex items-center justify-center border border-border transition-colors ${
+          listening ? "bg-primary text-primary-foreground animate-pulse" : "text-foreground/60 hover:text-foreground"
+        }`}
+      >
+        <Mic className="h-5 w-5" />
+      </button>
+      <div className="relative">
+        <button
+          onClick={() => setShowLangs((s) => !s)}
+          aria-label="choose language"
+          className="h-12 w-12 rounded-full flex items-center justify-center border border-border text-foreground/60 hover:text-foreground"
+        >
+          <Globe className="h-5 w-5" />
+        </button>
+        {showLangs && (
+          <div className="absolute bottom-14 left-1/2 -translate-x-1/2 bg-card border border-border rounded-2xl p-2 w-36 z-10">
+            {LANGS.map((l) => (
+              <button
+                key={l.code}
+                onClick={() => {
+                  setLang(l.code);
+                  setShowLangs(false);
+                }}
+                className={`block w-full text-left px-3 py-2 rounded-xl font-ui text-sm ${
+                  lang === l.code ? "text-primary" : "text-foreground/80 hover:bg-secondary"
+                }`}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
 /* ---------------- ENTRY ---------------- */
 const EntryScreen = ({
   load,
@@ -231,6 +350,7 @@ const EntryScreen = ({
       className="min-h-[340px] text-base md:text-lg leading-[1.9] resize-none border-0 bg-transparent shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none p-2 placeholder:text-foreground/35 placeholder:italic placeholder:font-serif-s text-foreground/90"
       style={{ boxShadow: "none" }}
     />
+    <VoiceControls dump={dump} setDump={setDump} />
 
     <button
       onClick={onBegin}
